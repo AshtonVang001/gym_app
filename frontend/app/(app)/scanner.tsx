@@ -73,6 +73,7 @@ const ScannerPage = () => {
   const [scanning, setScanning] = useState(false);
   const [scanResult, setScanResult] = useState<PhysiqueScan | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
+  const [qualityIssues, setQualityIssues] = useState<string[] | null>(null);
 
   const [timerDuration, setTimerDuration] = useState<TimerOption>(0);
   const [countdown, setCountdown] = useState<number | null>(null);
@@ -106,6 +107,7 @@ const ScannerPage = () => {
     setCaptures({ front: null, right_side: null, left_side: null, back: null });
     setScanResult(null);
     setScanError(null);
+    setQualityIssues(null);
     setScanning(false);
     setIsRetaking(false);
     setStep("front_camera");
@@ -116,6 +118,7 @@ const ScannerPage = () => {
     if (!captures.front || !captures.right_side || !captures.left_side || !captures.back) return;
     setScanning(true);
     setScanError(null);
+    setQualityIssues(null);
     try {
       const result = await scanPhysique({
         front:     captures.front.uri,
@@ -126,6 +129,8 @@ const ScannerPage = () => {
       if (result.success && result.data) {
         setScanResult(result.data);
         setStep("results");
+      } else if (result.issues && result.issues.length > 0) {
+        setQualityIssues(result.issues);
       } else {
         setScanError(result.message ?? "Analysis failed. Please try again.");
       }
@@ -180,13 +185,16 @@ const ScannerPage = () => {
           captures={{ front: captures.front, right_side: captures.right_side, left_side: captures.left_side, back: captures.back }}
           onRetake={(angle) => {
             setIsRetaking(true);
+            setQualityIssues(null);
+            setScanError(null);
             setCaptures((prev) => ({ ...prev, [angle]: null }));
             setStep(`${angle}_camera`);
           }}
-          onBack={() => setStep("back_preview")}
+          onBack={() => router.back()}
           onSubmit={submitScan}
           scanning={scanning}
           error={scanError}
+          qualityIssues={qualityIssues}
         />
       </>
     );
@@ -314,7 +322,17 @@ const ScannerPage = () => {
       {/* Top controls — hidden during countdown */}
       {countdown === null && (
         <>
-          <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={() => {
+              const prevAngle = ANGLE_ORDER[ANGLE_ORDER.indexOf(angle) - 1];
+              if (prevAngle) {
+                setStep(`${prevAngle}_preview`);
+              } else {
+                router.back();
+              }
+            }}
+          >
             <Ionicons name="chevron-back" size={28} color="#fff" />
           </TouchableOpacity>
           <TouchableOpacity style={styles.flipButton} onPress={toggleCameraFacing}>

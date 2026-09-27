@@ -150,4 +150,46 @@ export const scanReviewStyles = StyleSheet.create({
     color: "rgba(255,255,255,0.65)",
     fontSize: 13,
   },
+  qualityBanner: {
+    backgroundColor: "rgba(255,107,53,0.08)",
+    borderRadius: 12,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: "rgba(255,107,53,0.25)",
+    gap: 8,
+  },
+  qualityBannerHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+  },
+  qualityBannerTitle: {
+    color: Colors.orange,
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  qualityIssueRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 8,
+    paddingLeft: 2,
+  },
+  qualityIssueBullet: {
+    color: Colors.orange,
+    fontSize: 13,
+    lineHeight: 20,
+    marginTop: 1,
+  },
+  qualityIssueText: {
+    flex: 1,
+    color: Colors.mutedMedium,
+    fontSize: 13,
+    lineHeight: 20,
+  },
+  qualityBannerHint: {
+    color: Colors.muted,
+    fontSize: 12,
+    lineHeight: 18,
+    paddingLeft: 2,
+  },
 });

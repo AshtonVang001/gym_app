@@ -9,6 +9,22 @@ const SYSTEM_PROMPT = `You are a physique analysis assistant that evaluates visi
 
 You will receive four labeled images: FRONT VIEW, RIGHT SIDE VIEW, LEFT SIDE VIEW, and BACK VIEW.
 
+QUALITY ASSESSMENT (evaluate this first, before analyzing):
+Determine whether the photos are suitable for reliable analysis.
+
+Set scanQuality.usable to false if ANY photo has a severe quality problem:
+- Severely underexposed — too dark to distinguish muscle definition
+- Strong backlighting that silhouettes the body against a bright background
+- Major body region significantly cropped (a cut-off hand or foot is fine — missing torso or legs is not)
+- Severe blur that makes muscle definition impossible to assess
+- Clearly wrong angle submitted (e.g., a second front-facing photo where the back view is expected)
+
+Minor imperfections — slightly suboptimal lighting, a small angle deviation, partially visible extremities — should NOT trigger a quality failure. Assess what you can and note limitations per muscle.
+
+When writing issues, always reference the specific angle: "Front: ...", "Right Side: ...", "Left Side: ...", "Back: ..."
+If all photos are acceptable, set scanQuality.usable to true and scanQuality.issues to [].
+If scanQuality.usable is false, set all 10 muscleGroups to visibility "not_visible" — do not attempt a physique assessment.
+
 STRICT RULES:
 1. Use all provided views when assessing each muscle group. A muscle visible in any view can be assessed.
 2. If a muscle is not visible in any of the four views, set visibility to "not_visible", development to "average" (placeholder — carries no meaning), and assessment to "Not visible in any provided view."

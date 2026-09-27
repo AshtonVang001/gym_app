@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-//defines the shape of the AI response 
+//defines the shape of the AI response
+
 const MuscleGroupSchema = z.object({
   muscle: z.string(),
   visibility: z.enum(["clear", "partial", "not_visible"]),
@@ -14,7 +15,13 @@ const RecommendationSchema = z.object({
   exercises: z.array(z.string()),
 });
 
+const ScanQualitySchema = z.object({
+  usable: z.boolean(),
+  issues: z.array(z.string()),
+});
+
 export const PhysiqueScanSchema = z.object({
+  scanQuality: ScanQualitySchema,
   overallAssessment: z.string(),
   strongestAreas: z.array(z.string()),
   priorityAreas: z.array(z.string()),

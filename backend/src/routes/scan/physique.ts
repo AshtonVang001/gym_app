@@ -62,9 +62,23 @@ physiqueRoute.post(
         { front: image_front.type, rightSide: image_right_side.type, leftSide: image_left_side.type, back: image_back.type },
       );
 
+      if (!scan.scanQuality.usable) {
+        logger.warn(
+          { user: payload.sub, issues: scan.scanQuality.issues },
+          "physique scan rejected: image quality insufficient",
+        );
+        return c.json(
+          { success: false, message: "Image quality insufficient.", issues: scan.scanQuality.issues },
+          422,
+        );
+      }
+
+      // Strip scanQuality — it is internal and not part of the client-facing result
+      const { scanQuality: _sq, ...scanData } = scan;
+
       logger.info({ user: payload.sub }, "physique scan completed");
 
-      return c.json({ success: true, data: scan }, 200);
+      return c.json({ success: true, data: scanData }, 200);
     } catch (error) {
       if (error instanceof OpenAI.APIError) {
         logger.error(

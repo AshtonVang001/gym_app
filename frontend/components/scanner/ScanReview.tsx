@@ -18,6 +18,7 @@ type Props = {
   onBack: () => void;
   scanning: boolean;
   error: string | null;
+  qualityIssues: string[] | null;
 };
 
 const ANGLES: { key: AngleKey; label: string }[] = [
@@ -27,7 +28,7 @@ const ANGLES: { key: AngleKey; label: string }[] = [
   { key: "back",       label: "Back" },
 ];
 
-export default function ScanReview({ captures, onRetake, onSubmit, onBack, scanning, error }: Props) {
+export default function ScanReview({ captures, onRetake, onSubmit, onBack, scanning, error, qualityIssues }: Props) {
   return (
     <View style={styles.screen}>
       <View style={styles.header}>
@@ -75,11 +76,30 @@ export default function ScanReview({ captures, onRetake, onSubmit, onBack, scann
       </ScrollView>
 
       <View style={styles.footer}>
-        {error && (
+        {qualityIssues && qualityIssues.length > 0 && (
+          <View style={styles.qualityBanner}>
+            <View style={styles.qualityBannerHeader}>
+              <Ionicons name="warning-outline" size={15} color={Colors.orange} />
+              <Text style={styles.qualityBannerTitle}>Image quality issues found</Text>
+            </View>
+            {qualityIssues.map((issue, i) => (
+              <View key={i} style={styles.qualityIssueRow}>
+                <Text style={styles.qualityIssueBullet}>•</Text>
+                <Text style={styles.qualityIssueText}>{issue}</Text>
+              </View>
+            ))}
+            <Text style={styles.qualityBannerHint}>
+              Retake the affected photos and try again.
+            </Text>
+          </View>
+        )}
+
+        {error && !qualityIssues && (
           <View style={styles.errorBanner}>
             <Text style={styles.errorText}>{error}</Text>
           </View>
         )}
+
         <TouchableOpacity
           style={[styles.submitButton, scanning && styles.submitButtonDisabled]}
           onPress={onSubmit}
@@ -90,7 +110,7 @@ export default function ScanReview({ captures, onRetake, onSubmit, onBack, scann
           ) : (
             <>
               <Text style={styles.submitButtonText}>
-                {error ? "Try Again" : "Analyze Physique"}
+                {(error || qualityIssues) ? "Try Again" : "Analyze Physique"}
               </Text>
               <Ionicons name="arrow-forward" size={18} color="#fff" />
             </>

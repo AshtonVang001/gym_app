@@ -80,6 +80,7 @@ interface ScanResponse {
   success: boolean;
   message?: string;
   data?: PhysiqueScan;
+  issues?: string[];
 }
 
 interface ScanImages {
