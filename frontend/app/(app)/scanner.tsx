@@ -16,12 +16,15 @@ import { Stack, router } from "expo-router";
 import { scanPhysique } from "@/services/authApi";
 import type { PhysiqueScan } from "@/types/types";
 import ScanResults from "@/components/scanner/ScanResults";
+import ScanInstructions from "@/components/scanner/ScanInstructions";
+import BodyOverlay from "@/components/scanner/BodyOverlay";
 
 const TIMER_OPTIONS = [0, 3, 5, 10] as const;
 type TimerOption = (typeof TIMER_OPTIONS)[number];
 
 const ScannerPage = () => {
   // All hooks before any early returns
+  const [step, setStep] = useState<"instructions" | "camera">("instructions");
   const [facing, setFacing] = useState<CameraType>("back");
   const ref = useRef<CameraView>(null);
   const [permission, requestPermission] = useCameraPermissions();
@@ -81,6 +84,15 @@ const ScannerPage = () => {
         </Text>
         <Button onPress={requestPermission} title="grant permission" />
       </View>
+    );
+  }
+
+  if (step === "instructions") {
+    return (
+      <>
+        <Stack.Screen options={{ headerShown: false }} />
+        <ScanInstructions onStart={() => setStep("camera")} />
+      </>
     );
   }
 
@@ -189,6 +201,7 @@ const ScannerPage = () => {
     <View style={styles.container}>
       <Stack.Screen options={{ headerShown: false }} />
       <CameraView style={StyleSheet.absoluteFill} facing={facing} ref={ref} />
+      <BodyOverlay />
       <Pressable
         style={StyleSheet.absoluteFill}
         onPress={countdown === null ? handleDoubleTap : undefined}
