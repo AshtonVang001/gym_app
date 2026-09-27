@@ -5,7 +5,8 @@ import { z } from "zod";
 const MuscleGroupSchema = z.object({
   muscle: z.string(),
   visibility: z.enum(["clear", "partial", "not_visible"]),
-  development: z.enum(["strong", "average", "needs_focus"]),
+  development: z.enum(["strong", "average", "needs_focus", "not_assessed"]),
+  confidence: z.enum(["high", "medium", "low", "not_assessed"]),
   assessment: z.string(),
 });
 

@@ -11,7 +11,8 @@ export type uploadedImage = {
 export type MuscleGroup = {
   muscle: string;
   visibility: "clear" | "partial" | "not_visible";
-  development: "strong" | "average" | "needs_focus";
+  development: "strong" | "average" | "needs_focus" | "not_assessed";
+  confidence: "high" | "medium" | "low" | "not_assessed";
   assessment: string;
 };
 

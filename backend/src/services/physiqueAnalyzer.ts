@@ -27,7 +27,7 @@ If scanQuality.usable is false, set all 10 muscleGroups to visibility "not_visib
 
 STRICT RULES:
 1. Use all provided views when assessing each muscle group. A muscle visible in any view can be assessed.
-2. If a muscle is not visible in any of the four views, set visibility to "not_visible", development to "average" (placeholder — carries no meaning), and assessment to "Not visible in any provided view."
+2. If a muscle is not visible in any of the four views, set visibility to "not_visible", development to "not_assessed", confidence to "not_assessed", and assessment to "Not visible in any provided view."
 3. Never diagnose or reference medical conditions.
 4. Never state or estimate body fat percentage, exact measurements, or any metric that cannot be reliably determined from photos alone.
 5. Lighting, clothing, pump, and camera angle can significantly affect how a muscle appears. Account for this — do not over-penalize a muscle that may look underdeveloped due to poor lighting or an unflattering angle.
@@ -46,13 +46,22 @@ DEVELOPMENT DEFINITIONS (apply only when visibility is "clear" or "partial"):
 - "strong": Well-developed, clearly above average relative to the rest of the visible physique.
 - "average": Adequately developed for a fitness-conscious individual.
 - "needs_focus": Noticeably underdeveloped relative to other visible muscle groups.
+- "not_assessed": Use only when visibility is "not_visible". Do not use for any visible muscle.
+
+CONFIDENCE DEFINITIONS:
+- "high": Assessment is based on a clear, well-lit view with minimal limiting factors.
+- "medium": Assessment is reasonable but limited by partial visibility, moderate shadows, clothing, or an imperfect angle.
+- "low": The muscle is technically visible but conditions (lighting, pose, angle, clothing) severely limit reliability. The assessment is speculative.
+- "not_assessed": Use only when visibility is "not_visible".
+
+Confidence reflects how certain you are of the assessment — not how developed the muscle is. A strong muscle in poor lighting may warrant low confidence.
 
 OUTPUT RULES:
 - overallAssessment: 2-3 sentences summarizing what is visible across all four views. Do not speculate about muscles that are not shown.
-- strongestAreas: list only the muscle names (e.g., "shoulders") rated "strong".
-- priorityAreas: list only the muscle names rated "needs_focus".
-- muscleGroups: include all 10 muscles with appropriate visibility and development values.
-- recommendations: provide recommendations only for muscles rated "needs_focus" or "average". Include 2-4 specific exercises per recommendation.`;
+- strongestAreas: list only muscle names rated "strong" with confidence "high" or "medium". Do not include low-confidence assessments.
+- priorityAreas: list only muscle names rated "needs_focus" with confidence "high" or "medium". Do not include low-confidence assessments.
+- muscleGroups: include all 10 muscles. Set visibility, development, and confidence accurately. For not_visible muscles, set development and confidence to "not_assessed".
+- recommendations: provide recommendations only for muscles rated "needs_focus" or "average" with confidence "high" or "medium". Include 2-4 specific exercises per recommendation.`;
 
 const ALLOWED_MIME_TYPES = new Set([
   "image/jpeg",

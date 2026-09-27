@@ -12,9 +12,10 @@ type Props = {
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 const devConfig = {
-  strong:      { label: "Strong",      color: Colors.green,  bg: "rgba(76,175,80,0.12)"   },
-  average:     { label: "Average",     color: Colors.muted,  bg: "rgba(0,0,0,0.06)"       },
-  needs_focus: { label: "Needs Focus", color: Colors.orange, bg: "rgba(255,107,53,0.12)"  },
+  strong:       { label: "Strong",      color: Colors.green,  bg: "rgba(76,175,80,0.12)"  },
+  average:      { label: "Average",     color: Colors.muted,  bg: "rgba(0,0,0,0.06)"      },
+  needs_focus:  { label: "Needs Focus", color: Colors.orange, bg: "rgba(255,107,53,0.12)" },
+  not_assessed: { label: "—",           color: Colors.muted,  bg: "rgba(0,0,0,0.04)"      },
 } as const;
 
 const visConfig = {
@@ -35,6 +36,11 @@ function MuscleCard({ mg }: { mg: MuscleGroup }) {
   const vis = visConfig[mg.visibility];
   const dev = devConfig[mg.development];
   const isNotVisible = mg.visibility === "not_visible";
+  const isUncertain = mg.confidence === "medium" || mg.confidence === "low";
+
+  const devLabel = isUncertain ? `~ ${dev.label}` : dev.label;
+  const devColor = isUncertain ? Colors.muted : dev.color;
+  const devBg    = isUncertain ? "rgba(0,0,0,0.06)" : dev.bg;
 
   return (
     <View style={[styles.card, isNotVisible && styles.muscleCardDim]}>
@@ -48,7 +54,7 @@ function MuscleCard({ mg }: { mg: MuscleGroup }) {
           ) : (
             <>
               <Badge label={vis.label} color={vis.color} bg={vis.bg} />
-              <Badge label={dev.label} color={dev.color} bg={dev.bg} />
+              <Badge label={devLabel} color={devColor} bg={devBg} />
             </>
           )}
         </View>
