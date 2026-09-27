@@ -1,0 +1,102 @@
+import { View, Text, Image, TouchableOpacity, ScrollView, ActivityIndicator } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { CameraType } from "expo-camera";
+import { scanReviewStyles as styles } from "@/constants/scanReviewStyles";
+import { Colors } from "@/constants/theme";
+
+export type AngleKey = "front" | "right_side" | "left_side" | "back";
+
+export type Capture = {
+  uri: string;
+  facing: CameraType;
+};
+
+type Props = {
+  captures: Record<AngleKey, Capture>;
+  onRetake: (angle: AngleKey) => void;
+  onSubmit: () => void;
+  onBack: () => void;
+  scanning: boolean;
+  error: string | null;
+};
+
+const ANGLES: { key: AngleKey; label: string }[] = [
+  { key: "front",      label: "Front" },
+  { key: "right_side", label: "Right Side" },
+  { key: "left_side",  label: "Left Side" },
+  { key: "back",       label: "Back" },
+];
+
+export default function ScanReview({ captures, onRetake, onSubmit, onBack, scanning, error }: Props) {
+  return (
+    <View style={styles.screen}>
+      <View style={styles.header}>
+        <TouchableOpacity style={styles.backBtn} onPress={onBack} disabled={scanning}>
+          <Ionicons name="chevron-back" size={24} color={Colors.dark} />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>Review Photos</Text>
+        <View style={styles.headerSpacer} />
+      </View>
+
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        {ANGLES.map(({ key, label }) => {
+          const capture = captures[key];
+          return (
+            <View key={key} style={styles.photoRow}>
+              <Image
+                source={{ uri: capture.uri }}
+                style={[
+                  styles.thumbnail,
+                  capture.facing === "front" && { transform: [{ scaleX: -1 }] },
+                ]}
+                resizeMode="cover"
+              />
+              <View style={styles.photoInfo}>
+                <Text style={styles.angleLabel}>{label}</Text>
+                <View style={styles.readyBadge}>
+                  <View style={styles.readyDot} />
+                  <Text style={styles.readyText}>Ready</Text>
+                </View>
+                <TouchableOpacity
+                  style={styles.retakeBtn}
+                  onPress={() => onRetake(key)}
+                  disabled={scanning}
+                >
+                  <Text style={styles.retakeBtnText}>Retake</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          );
+        })}
+      </ScrollView>
+
+      <View style={styles.footer}>
+        {error && (
+          <View style={styles.errorBanner}>
+            <Text style={styles.errorText}>{error}</Text>
+          </View>
+        )}
+        <TouchableOpacity
+          style={[styles.submitButton, scanning && styles.submitButtonDisabled]}
+          onPress={onSubmit}
+          disabled={scanning}
+        >
+          {scanning ? (
+            <ActivityIndicator size="small" color="#fff" />
+          ) : (
+            <>
+              <Text style={styles.submitButtonText}>
+                {error ? "Try Again" : "Analyze Physique"}
+              </Text>
+              <Ionicons name="arrow-forward" size={18} color="#fff" />
+            </>
+          )}
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+}

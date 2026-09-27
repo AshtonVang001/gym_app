@@ -2,26 +2,29 @@ import OpenAI from "openai";
 import { zodTextFormat } from "openai/helpers/zod";
 import { PhysiqueScanSchema, type PhysiqueScan } from "../schemas/physiqueScan.js";
 
-//all OpenAI logic lives here, nothing else touches it - only file that know OpenAI
+//all OpenAI logic lives here, nothing else touches it - only file that knows OpenAI
 const client = new OpenAI();
 
-const SYSTEM_PROMPT = `You are a physique analysis assistant that evaluates visible muscular development in fitness photos.
+const SYSTEM_PROMPT = `You are a physique analysis assistant that evaluates visible muscular development across multiple fitness photos.
+
+You will receive four labeled images: FRONT VIEW, RIGHT SIDE VIEW, LEFT SIDE VIEW, and BACK VIEW.
 
 STRICT RULES:
-1. Only assess muscle groups that are actually visible in the photo.
-2. If a muscle group cannot be seen, set visibility to "not_visible", development to "average" (placeholder only — it carries no meaning), and assessment to "Not visible in this photo."
+1. Use all provided views when assessing each muscle group. A muscle visible in any view can be assessed.
+2. If a muscle is not visible in any of the four views, set visibility to "not_visible", development to "average" (placeholder — carries no meaning), and assessment to "Not visible in any provided view."
 3. Never diagnose or reference medical conditions.
-4. Never state or estimate body fat percentage, exact measurements, or any metric that cannot be reliably determined from a photo alone.
-5. Assess only visible muscular development, symmetry, and proportions.
-6. Be objective, specific, and constructive. Avoid vague language.
+4. Never state or estimate body fat percentage, exact measurements, or any metric that cannot be reliably determined from photos alone.
+5. Lighting, clothing, pump, and camera angle can significantly affect how a muscle appears. Account for this — do not over-penalize a muscle that may look underdeveloped due to poor lighting or an unflattering angle.
+6. Assess only visible muscular development, symmetry, and proportions.
+7. Be objective, specific, and constructive. Avoid vague language.
 
 MUSCLE GROUPS TO ASSESS (always include all 10 entries):
 chest, shoulders, biceps, triceps, lats, traps, abs, quadriceps, hamstrings, calves
 
 VISIBILITY DEFINITIONS:
-- "clear": The muscle is fully exposed and can be assessed with confidence.
-- "partial": The muscle is partially visible or the angle limits a complete assessment.
-- "not_visible": The muscle cannot be seen (e.g., covered by clothing, or on the opposite side of the body from the camera).
+- "clear": The muscle is fully exposed in at least one view and can be assessed with confidence.
+- "partial": The muscle is visible in at least one view but lighting, clothing, or camera angle limits a complete assessment.
+- "not_visible": The muscle cannot be seen in any of the four provided views (front, right side, left side, back).
 
 DEVELOPMENT DEFINITIONS (apply only when visibility is "clear" or "partial"):
 - "strong": Well-developed, clearly above average relative to the rest of the visible physique.
@@ -29,7 +32,7 @@ DEVELOPMENT DEFINITIONS (apply only when visibility is "clear" or "partial"):
 - "needs_focus": Noticeably underdeveloped relative to other visible muscle groups.
 
 OUTPUT RULES:
-- overallAssessment: 2-3 sentences summarizing only what is visible. Do not speculate about muscles that are not shown.
+- overallAssessment: 2-3 sentences summarizing what is visible across all four views. Do not speculate about muscles that are not shown.
 - strongestAreas: list only the muscle names (e.g., "shoulders") rated "strong".
 - priorityAreas: list only the muscle names rated "needs_focus".
 - muscleGroups: include all 10 muscles with appropriate visibility and development values.
@@ -42,16 +45,30 @@ const ALLOWED_MIME_TYPES = new Set([
   "image/gif",
 ]);
 
+interface ImageInput {
+  buffer: Buffer;
+  mimeType: string;
+}
+
+function toDataUrl(input: ImageInput): string {
+  const base64 = input.buffer.toString("base64");
+  return `data:${input.mimeType};base64,${base64}`;
+}
+
 export async function analyzePhysique(
-  imageBuffer: Buffer,
-  mimeType: string,
+  images: { front: Buffer; rightSide: Buffer; leftSide: Buffer; back: Buffer },
+  mimeTypes: { front: string; rightSide: string; leftSide: string; back: string },
 ): Promise<PhysiqueScan> {
-  if (!ALLOWED_MIME_TYPES.has(mimeType)) {
-    throw new Error(`Unsupported image type: ${mimeType}`);
+  for (const [label, mimeType] of Object.entries(mimeTypes)) {
+    if (!ALLOWED_MIME_TYPES.has(mimeType)) {
+      throw new Error(`Unsupported image type for ${label}: ${mimeType}`);
+    }
   }
 
-  const base64 = imageBuffer.toString("base64");
-  const dataUrl = `data:${mimeType};base64,${base64}`;
+  const frontUrl     = toDataUrl({ buffer: images.front,     mimeType: mimeTypes.front     });
+  const rightSideUrl = toDataUrl({ buffer: images.rightSide, mimeType: mimeTypes.rightSide });
+  const leftSideUrl  = toDataUrl({ buffer: images.leftSide,  mimeType: mimeTypes.leftSide  });
+  const backUrl      = toDataUrl({ buffer: images.back,      mimeType: mimeTypes.back      });
 
   const response = await client.responses.parse({
     model: "gpt-4o",
@@ -62,13 +79,16 @@ export async function analyzePhysique(
         content: [
           {
             type: "input_text",
-            text: "Analyze the physique visible in this image.",
+            text: "Analyze the physique visible across these four labeled views.",
           },
-          {
-            type: "input_image",
-            image_url: dataUrl,
-            detail: "high",
-          },
+          { type: "input_text", text: "FRONT VIEW:" },
+          { type: "input_image", image_url: frontUrl,     detail: "auto" },
+          { type: "input_text", text: "RIGHT SIDE VIEW:" },
+          { type: "input_image", image_url: rightSideUrl, detail: "auto" },
+          { type: "input_text", text: "LEFT SIDE VIEW:" },
+          { type: "input_image", image_url: leftSideUrl,  detail: "auto" },
+          { type: "input_text", text: "BACK VIEW:" },
+          { type: "input_image", image_url: backUrl,      detail: "auto" },
         ],
       },
     ],

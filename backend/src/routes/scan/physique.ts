@@ -18,26 +18,49 @@ physiqueRoute.post(
 
     try {
       const body = await c.req.parseBody();
-      const image = body["image"];
 
-      if (!image || !(image instanceof File)) {
-        return c.json({ success: false, message: "No image supplied." }, 400);
-      }
+      const image_front      = body["image_front"];
+      const image_right_side = body["image_right_side"];
+      const image_left_side  = body["image_left_side"];
+      const image_back       = body["image_back"];
 
-      if (!ALLOWED_IMAGE_TYPES.has(image.type)) {
+      if (
+        !image_front      || !(image_front      instanceof File) ||
+        !image_right_side || !(image_right_side instanceof File) ||
+        !image_left_side  || !(image_left_side  instanceof File) ||
+        !image_back       || !(image_back       instanceof File)
+      ) {
         return c.json(
-          {
-            success: false,
-            message: "Invalid image type. Supported formats: JPEG, PNG, WebP.",
-          },
+          { success: false, message: "All four scan images are required (front, right side, left side, back)." },
           400,
         );
       }
 
-      const arrayBuffer = await image.arrayBuffer();
-      const buffer = Buffer.from(arrayBuffer);
+      for (const [label, img] of [
+        ["front",      image_front],
+        ["right side", image_right_side],
+        ["left side",  image_left_side],
+        ["back",       image_back],
+      ] as const) {
+        if (!ALLOWED_IMAGE_TYPES.has(img.type)) {
+          return c.json(
+            { success: false, message: `Invalid image type for ${label} image. Supported formats: JPEG, PNG, WebP.` },
+            400,
+          );
+        }
+      }
 
-      const scan = await analyzePhysique(buffer, image.type);
+      const [frontBuf, rightSideBuf, leftSideBuf, backBuf] = await Promise.all([
+        image_front.arrayBuffer().then(Buffer.from),
+        image_right_side.arrayBuffer().then(Buffer.from),
+        image_left_side.arrayBuffer().then(Buffer.from),
+        image_back.arrayBuffer().then(Buffer.from),
+      ]);
+
+      const scan = await analyzePhysique(
+        { front: frontBuf, rightSide: rightSideBuf, leftSide: leftSideBuf, back: backBuf },
+        { front: image_front.type, rightSide: image_right_side.type, leftSide: image_left_side.type, back: image_back.type },
+      );
 
       logger.info({ user: payload.sub }, "physique scan completed");
 

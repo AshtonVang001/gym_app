@@ -1,4 +1,4 @@
-import { View, Text, StyleSheet } from "react-native";
+import { View, StyleSheet } from "react-native";
 
 const CORNER_SIZE = 28;
 const CORNER_WEIGHT = 3;
@@ -12,9 +12,6 @@ export default function BodyOverlay() {
         <View style={[styles.corner, styles.tr]} />
         <View style={[styles.corner, styles.bl]} />
         <View style={[styles.corner, styles.br]} />
-        <View style={styles.labelWrap}>
-          <Text style={styles.label}>Align full body in frame</Text>
-        </View>
       </View>
     </View>
   );
@@ -70,21 +67,5 @@ const styles = StyleSheet.create({
     borderBottomColor: CORNER_COLOR,
     borderRightColor: CORNER_COLOR,
     borderBottomRightRadius: 4,
-  },
-  labelWrap: {
-    position: "absolute",
-    bottom: 10,
-    left: 0,
-    right: 0,
-    alignItems: "center",
-  },
-  label: {
-    color: "rgba(255,255,255,0.75)",
-    fontSize: 12,
-    fontWeight: "500",
-    letterSpacing: 0.3,
-    textShadowColor: "rgba(0,0,0,0.6)",
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 4,
   },
 });
