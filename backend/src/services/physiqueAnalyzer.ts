@@ -1,6 +1,14 @@
 import OpenAI from "openai";
 import { zodTextFormat } from "openai/helpers/zod";
-import { PhysiqueScanSchema, type PhysiqueScan } from "../schemas/physiqueScan.js";
+import {
+  PhysiqueScanSchema,
+  type PhysiqueScan,
+} from "../schemas/physiqueScan.js";
+import logger from "../utils/logger.js";
+import {
+  getPreprocessConfig,
+  preprocessImage,
+} from "./imagePreprocessor.js";
 
 //all OpenAI logic lives here, nothing else touches it - only file that knows OpenAI
 const client = new OpenAI();
@@ -82,19 +90,89 @@ function toDataUrl(input: ImageInput): string {
 
 export async function analyzePhysique(
   images: { front: Buffer; rightSide: Buffer; leftSide: Buffer; back: Buffer },
-  mimeTypes: { front: string; rightSide: string; leftSide: string; back: string },
+  mimeTypes: {
+    front: string;
+    rightSide: string;
+    leftSide: string;
+    back: string;
+  },
+  scanId?: string,
 ): Promise<PhysiqueScan> {
+  const log = scanId ? logger.child({ scanId }) : logger;
+
   for (const [label, mimeType] of Object.entries(mimeTypes)) {
     if (!ALLOWED_MIME_TYPES.has(mimeType)) {
       throw new Error(`Unsupported image type for ${label}: ${mimeType}`);
     }
   }
 
-  const frontUrl     = toDataUrl({ buffer: images.front,     mimeType: mimeTypes.front     });
-  const rightSideUrl = toDataUrl({ buffer: images.rightSide, mimeType: mimeTypes.rightSide });
-  const leftSideUrl  = toDataUrl({ buffer: images.leftSide,  mimeType: mimeTypes.leftSide  });
-  const backUrl      = toDataUrl({ buffer: images.back,      mimeType: mimeTypes.back      });
+  const preprocessConfig = getPreprocessConfig();
+  const preprocessStart = Date.now();
+  const [frontProc, rightSideProc, leftSideProc, backProc] = await Promise.all([
+    preprocessImage(images.front, preprocessConfig),
+    preprocessImage(images.rightSide, preprocessConfig),
+    preprocessImage(images.leftSide, preprocessConfig),
+    preprocessImage(images.back, preprocessConfig),
+  ]);
+  const preprocessMs = Date.now() - preprocessStart;
 
+  const encodeStart = Date.now();
+  const frontUrl = toDataUrl({ buffer: frontProc.buffer, mimeType: frontProc.mimeType });
+  const rightSideUrl = toDataUrl({ buffer: rightSideProc.buffer, mimeType: rightSideProc.mimeType });
+  const leftSideUrl = toDataUrl({ buffer: leftSideProc.buffer, mimeType: leftSideProc.mimeType });
+  const backUrl = toDataUrl({ buffer: backProc.buffer, mimeType: backProc.mimeType });
+  const encodeMs = Date.now() - encodeStart;
+
+  const payloadKB = Math.round(
+    (frontUrl.length +
+      rightSideUrl.length +
+      leftSideUrl.length +
+      backUrl.length) /
+      1024,
+  );
+
+  log.info(
+    {
+      timings: { preprocessMs, encodeMs },
+      preprocess: {
+        enabled: preprocessConfig.enabled,
+        maxDimension: preprocessConfig.enabled ? preprocessConfig.maxDimension : undefined,
+        jpegQuality: preprocessConfig.enabled ? preprocessConfig.jpegQuality : undefined,
+        images: {
+          front: {
+            originalDimension: frontProc.originalDimension,
+            processedDimension: frontProc.processedDimension,
+            originalKB: frontProc.originalKB,
+            processedKB: frontProc.processedKB,
+          },
+          rightSide: {
+            originalDimension: rightSideProc.originalDimension,
+            processedDimension: rightSideProc.processedDimension,
+            originalKB: rightSideProc.originalKB,
+            processedKB: rightSideProc.processedKB,
+          },
+          leftSide: {
+            originalDimension: leftSideProc.originalDimension,
+            processedDimension: leftSideProc.processedDimension,
+            originalKB: leftSideProc.originalKB,
+            processedKB: leftSideProc.processedKB,
+          },
+          back: {
+            originalDimension: backProc.originalDimension,
+            processedDimension: backProc.processedDimension,
+            originalKB: backProc.originalKB,
+            processedKB: backProc.processedKB,
+          },
+        },
+      },
+      payloadKB,
+      model: "gpt-4o",
+      detail: "auto",
+    },
+    "physique scan: base64 encoded, sending to OpenAI",
+  );
+
+  const openaiStart = Date.now();
   const response = await client.responses.parse({
     model: "gpt-4o",
     input: [
@@ -107,13 +185,13 @@ export async function analyzePhysique(
             text: "Analyze the physique visible across these four labeled views.",
           },
           { type: "input_text", text: "FRONT VIEW:" },
-          { type: "input_image", image_url: frontUrl,     detail: "auto" },
+          { type: "input_image", image_url: frontUrl, detail: "auto" },
           { type: "input_text", text: "RIGHT SIDE VIEW:" },
           { type: "input_image", image_url: rightSideUrl, detail: "auto" },
           { type: "input_text", text: "LEFT SIDE VIEW:" },
-          { type: "input_image", image_url: leftSideUrl,  detail: "auto" },
+          { type: "input_image", image_url: leftSideUrl, detail: "auto" },
           { type: "input_text", text: "BACK VIEW:" },
-          { type: "input_image", image_url: backUrl,      detail: "auto" },
+          { type: "input_image", image_url: backUrl, detail: "auto" },
         ],
       },
     ],
@@ -121,6 +199,20 @@ export async function analyzePhysique(
       format: zodTextFormat(PhysiqueScanSchema, "physique_scan"),
     },
   });
+  const openaiMs = Date.now() - openaiStart;
+
+  log.info(
+    {
+      timings: { openaiMs },
+      usage: response.usage
+        ? {
+            inputTokens: response.usage.input_tokens,
+            outputTokens: response.usage.output_tokens,
+          }
+        : undefined,
+    },
+    "physique scan: OpenAI response received",
+  );
 
   if (!response.output_parsed) {
     throw new Error("OpenAI returned no structured output");

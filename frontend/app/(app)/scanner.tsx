@@ -18,16 +18,23 @@ import type { PhysiqueScan } from "@/types/types";
 import ScanResults from "@/components/scanner/ScanResults";
 import ScanInstructions from "@/components/scanner/ScanInstructions";
 import BodyOverlay from "@/components/scanner/BodyOverlay";
-import ScanReview, { type AngleKey, type Capture } from "@/components/scanner/ScanReview";
+import ScanReview, {
+  type AngleKey,
+  type Capture,
+} from "@/components/scanner/ScanReview";
 
 // ─── step machine types ────────────────────────────────────────────────────────
 
 type ScanStep =
   | "instructions"
-  | "front_camera"      | "front_preview"
-  | "right_side_camera" | "right_side_preview"
-  | "left_side_camera"  | "left_side_preview"
-  | "back_camera"       | "back_preview"
+  | "front_camera"
+  | "front_preview"
+  | "right_side_camera"
+  | "right_side_preview"
+  | "left_side_camera"
+  | "left_side_preview"
+  | "back_camera"
+  | "back_preview"
   | "review"
   | "results";
 
@@ -37,11 +44,14 @@ type Captures = Record<AngleKey, Capture | null>;
 
 const ANGLE_ORDER: AngleKey[] = ["front", "right_side", "left_side", "back"];
 
-const ANGLE_META: Record<AngleKey, { label: string; stepNum: number; nextStep: ScanStep }> = {
-  front:      { label: "Front View",      stepNum: 1, nextStep: "right_side_camera" },
-  right_side: { label: "Right Side",      stepNum: 2, nextStep: "left_side_camera"  },
-  left_side:  { label: "Left Side",       stepNum: 3, nextStep: "back_camera"       },
-  back:       { label: "Back View",       stepNum: 4, nextStep: "review"            },
+const ANGLE_META: Record<
+  AngleKey,
+  { label: string; stepNum: number; nextStep: ScanStep }
+> = {
+  front: { label: "Front View", stepNum: 1, nextStep: "right_side_camera" },
+  right_side: { label: "Right Side", stepNum: 2, nextStep: "left_side_camera" },
+  left_side: { label: "Left Side", stepNum: 3, nextStep: "back_camera" },
+  back: { label: "Back View", stepNum: 4, nextStep: "review" },
 };
 
 const TIMER_OPTIONS = [0, 3, 5, 10] as const;
@@ -50,10 +60,12 @@ type TimerOption = (typeof TIMER_OPTIONS)[number];
 // ─── helpers ───────────────────────────────────────────────────────────────────
 
 function stepToAngle(step: ScanStep): AngleKey | null {
-  if (step === "front_camera"      || step === "front_preview")      return "front";
-  if (step === "right_side_camera" || step === "right_side_preview") return "right_side";
-  if (step === "left_side_camera"  || step === "left_side_preview")  return "left_side";
-  if (step === "back_camera"       || step === "back_preview")       return "back";
+  if (step === "front_camera" || step === "front_preview") return "front";
+  if (step === "right_side_camera" || step === "right_side_preview")
+    return "right_side";
+  if (step === "left_side_camera" || step === "left_side_preview")
+    return "left_side";
+  if (step === "back_camera" || step === "back_preview") return "back";
   return null;
 }
 
@@ -62,7 +74,12 @@ function stepToAngle(step: ScanStep): AngleKey | null {
 const ScannerPage = () => {
   // All hooks before any early returns
   const [step, setStep] = useState<ScanStep>("instructions");
-  const [captures, setCaptures] = useState<Captures>({ front: null, right_side: null, left_side: null, back: null });
+  const [captures, setCaptures] = useState<Captures>({
+    front: null,
+    right_side: null,
+    left_side: null,
+    back: null,
+  });
   const [isRetaking, setIsRetaking] = useState(false);
 
   const [facing, setFacing] = useState<CameraType>("back");
@@ -115,28 +132,44 @@ const ScannerPage = () => {
 
   // ─── submit all four captures ───────────────────────────────────────────────
   const submitScan = useCallback(async () => {
-    if (!captures.front || !captures.right_side || !captures.left_side || !captures.back) return;
+    if (
+      !captures.front ||
+      !captures.right_side ||
+      !captures.left_side ||
+      !captures.back
+    )
+      return;
     setScanning(true);
     setScanError(null);
     setQualityIssues(null);
+    const submitStart = Date.now();
     try {
       const result = await scanPhysique({
-        front:     captures.front.uri,
+        front: captures.front.uri,
         rightSide: captures.right_side.uri,
-        leftSide:  captures.left_side.uri,
-        back:      captures.back.uri,
+        leftSide: captures.left_side.uri,
+        back: captures.back.uri,
       });
+      const totalMs = Date.now() - submitStart;
       if (result.success && result.data) {
+        console.log(`[scan] submit → results: ${totalMs}ms (success)`);
         setScanResult(result.data);
         setStep("results");
       } else if (result.issues && result.issues.length > 0) {
+        console.log(`[scan] submit → quality failure: ${totalMs}ms`);
         setQualityIssues(result.issues);
       } else {
+        console.log(`[scan] submit → error: ${totalMs}ms — ${result.message}`);
         setScanError(result.message ?? "Analysis failed. Please try again.");
       }
     } catch (err) {
+      const totalMs = Date.now() - submitStart;
       const msg = err instanceof Error ? err.message : "";
-      const isAuthError = msg.includes("refresh") || msg.includes("token") || msg.includes("Unauthorized");
+      console.log(`[scan] submit → exception: ${totalMs}ms — ${msg}`);
+      const isAuthError =
+        msg.includes("refresh") ||
+        msg.includes("token") ||
+        msg.includes("Unauthorized");
       setScanError(
         isAuthError
           ? "Session expired. Please log in again."
@@ -177,12 +210,23 @@ const ScannerPage = () => {
     return <ScanResults result={scanResult} onNewScan={resetScan} />;
   }
 
-  if (step === "review" && captures.front && captures.right_side && captures.left_side && captures.back) {
+  if (
+    step === "review" &&
+    captures.front &&
+    captures.right_side &&
+    captures.left_side &&
+    captures.back
+  ) {
     return (
       <>
         <Stack.Screen options={{ headerShown: false }} />
         <ScanReview
-          captures={{ front: captures.front, right_side: captures.right_side, left_side: captures.left_side, back: captures.back }}
+          captures={{
+            front: captures.front,
+            right_side: captures.right_side,
+            left_side: captures.left_side,
+            back: captures.back,
+          }}
           onRetake={(angle) => {
             setIsRetaking(true);
             setQualityIssues(null);
@@ -303,7 +347,10 @@ const ScannerPage = () => {
       {countdown !== null && (
         <View style={styles.countdownOverlay}>
           <Text style={styles.countdownNumber}>{countdown}</Text>
-          <TouchableOpacity style={styles.cancelButton} onPress={cancelCountdown}>
+          <TouchableOpacity
+            style={styles.cancelButton}
+            onPress={cancelCountdown}
+          >
             <Text style={styles.cancelText}>Cancel</Text>
           </TouchableOpacity>
         </View>
@@ -335,7 +382,10 @@ const ScannerPage = () => {
           >
             <Ionicons name="chevron-back" size={28} color="#fff" />
           </TouchableOpacity>
-          <TouchableOpacity style={styles.flipButton} onPress={toggleCameraFacing}>
+          <TouchableOpacity
+            style={styles.flipButton}
+            onPress={toggleCameraFacing}
+          >
             <Ionicons name="camera-reverse-outline" size={28} color="#fff" />
           </TouchableOpacity>
         </>
@@ -358,7 +408,9 @@ const ScannerPage = () => {
                   <Ionicons
                     name="timer-outline"
                     size={16}
-                    color={timerDuration === 0 ? "#fff" : "rgba(255,255,255,0.5)"}
+                    color={
+                      timerDuration === 0 ? "#fff" : "rgba(255,255,255,0.5)"
+                    }
                   />
                 ) : (
                   <Text
