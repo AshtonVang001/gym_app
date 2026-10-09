@@ -98,4 +98,20 @@ export const scanInstructionsStyles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "700",
   },
+  libraryButton: {
+    borderRadius: 14,
+    paddingVertical: 16,
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 8,
+    borderWidth: 1.5,
+    borderColor: Colors.primary,
+    backgroundColor: "transparent",
+  },
+  libraryButtonText: {
+    color: Colors.primary,
+    fontSize: 16,
+    fontWeight: "700",
+  },
 });

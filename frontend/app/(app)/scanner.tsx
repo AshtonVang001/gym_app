@@ -1,8 +1,10 @@
 import { CameraView, CameraType, useCameraPermissions } from "expo-camera";
+import * as ImagePicker from "expo-image-picker";
 import { useState, useRef, useCallback, useEffect } from "react";
 import {
-  ActivityIndicator,
+  Alert,
   Button,
+  Linking,
   Pressable,
   StyleSheet,
   Text,
@@ -22,6 +24,7 @@ import ScanReview, {
   type AngleKey,
   type Capture,
 } from "@/components/scanner/ScanReview";
+import GallerySelector from "@/components/scanner/GallerySelector";
 
 // ─── step machine types ────────────────────────────────────────────────────────
 
@@ -35,6 +38,7 @@ type ScanStep =
   | "left_side_preview"
   | "back_camera"
   | "back_preview"
+  | "gallery_select"
   | "review"
   | "results";
 
@@ -74,6 +78,7 @@ function stepToAngle(step: ScanStep): AngleKey | null {
 const ScannerPage = () => {
   // All hooks before any early returns
   const [step, setStep] = useState<ScanStep>("instructions");
+  const [sourceMode, setSourceMode] = useState<"camera" | "library">("camera");
   const [captures, setCaptures] = useState<Captures>({
     front: null,
     right_side: null,
@@ -127,7 +132,40 @@ const ScannerPage = () => {
     setQualityIssues(null);
     setScanning(false);
     setIsRetaking(false);
-    setStep("front_camera");
+    setSourceMode("camera");
+    setStep("instructions");
+  }, []);
+
+  // ─── open library picker for a single angle (used in review Replace flow) ───
+  const pickLibraryForAngle = useCallback(async (angle: AngleKey) => {
+    const { granted, canAskAgain } =
+      await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!granted) {
+      if (!canAskAgain) {
+        Alert.alert(
+          "Photo Access Required",
+          "Enable photo library access in Settings to replace this photo.",
+          [
+            { text: "Cancel", style: "cancel" },
+            { text: "Open Settings", onPress: () => Linking.openSettings() },
+          ],
+        );
+      }
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: "images",
+      allowsEditing: false,
+      quality: 1,
+    });
+
+    if (!result.canceled && result.assets[0]) {
+      setCaptures((prev) => ({
+        ...prev,
+        [angle]: { uri: result.assets[0].uri, facing: "back" as CameraType },
+      }));
+    }
   }, []);
 
   // ─── submit all four captures ───────────────────────────────────────────────
@@ -180,28 +218,40 @@ const ScannerPage = () => {
     }
   }, [captures]);
 
-  // ─── early returns after all hooks ─────────────────────────────────────────
-
-  if (!permission) {
-    return <View />;
-  }
-
-  if (!permission.granted) {
-    return (
-      <View style={styles.container}>
-        <Text style={styles.message}>
-          We need your permission to show the camera
-        </Text>
-        <Button onPress={requestPermission} title="grant permission" />
-      </View>
-    );
-  }
+  // ─── steps that don't need camera permission ────────────────────────────────
 
   if (step === "instructions") {
     return (
       <>
         <Stack.Screen options={{ headerShown: false }} />
-        <ScanInstructions onStart={() => setStep("front_camera")} />
+        <ScanInstructions
+          onTakePhotos={() => {
+            setSourceMode("camera");
+            setStep("front_camera");
+          }}
+          onChooseLibrary={() => {
+            setSourceMode("library");
+            setStep("gallery_select");
+          }}
+        />
+      </>
+    );
+  }
+
+  if (step === "gallery_select") {
+    return (
+      <>
+        <Stack.Screen options={{ headerShown: false }} />
+        <GallerySelector
+          onComplete={(newCaptures) => {
+            setCaptures(newCaptures);
+            setStep("review");
+          }}
+          onBack={() => {
+            setSourceMode("camera");
+            setStep("instructions");
+          }}
+        />
       </>
     );
   }
@@ -228,12 +278,17 @@ const ScannerPage = () => {
             back: captures.back,
           }}
           onRetake={(angle) => {
-            setIsRetaking(true);
             setQualityIssues(null);
             setScanError(null);
-            setCaptures((prev) => ({ ...prev, [angle]: null }));
-            setStep(`${angle}_camera`);
+            if (sourceMode === "library") {
+              void pickLibraryForAngle(angle);
+            } else {
+              setIsRetaking(true);
+              setCaptures((prev) => ({ ...prev, [angle]: null }));
+              setStep(`${angle}_camera`);
+            }
           }}
+          retakeLabel={sourceMode === "library" ? "Replace" : "Retake"}
           onBack={() => router.back()}
           onSubmit={submitScan}
           scanning={scanning}
@@ -241,6 +296,23 @@ const ScannerPage = () => {
           qualityIssues={qualityIssues}
         />
       </>
+    );
+  }
+
+  // ─── camera permission gate (only needed for camera steps) ─────────────────
+
+  if (!permission) {
+    return <View />;
+  }
+
+  if (!permission.granted) {
+    return (
+      <View style={styles.container}>
+        <Text style={styles.message}>
+          We need your permission to show the camera
+        </Text>
+        <Button onPress={requestPermission} title="grant permission" />
+      </View>
     );
   }
 

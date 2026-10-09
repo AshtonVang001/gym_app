@@ -19,6 +19,7 @@ type Props = {
   scanning: boolean;
   error: string | null;
   qualityIssues: string[] | null;
+  retakeLabel?: string;
 };
 
 const ANGLES: { key: AngleKey; label: string }[] = [
@@ -28,7 +29,7 @@ const ANGLES: { key: AngleKey; label: string }[] = [
   { key: "back",       label: "Back" },
 ];
 
-export default function ScanReview({ captures, onRetake, onSubmit, onBack, scanning, error, qualityIssues }: Props) {
+export default function ScanReview({ captures, onRetake, onSubmit, onBack, scanning, error, qualityIssues, retakeLabel = "Retake" }: Props) {
   return (
     <View style={styles.screen}>
       <View style={styles.header}>
@@ -67,7 +68,7 @@ export default function ScanReview({ captures, onRetake, onSubmit, onBack, scann
                   onPress={() => onRetake(key)}
                   disabled={scanning}
                 >
-                  <Text style={styles.retakeBtnText}>Retake</Text>
+                  <Text style={styles.retakeBtnText}>{retakeLabel}</Text>
                 </TouchableOpacity>
               </View>
             </View>

@@ -5,7 +5,8 @@ import { scanInstructionsStyles as styles } from "@/constants/scanInstructionsSt
 import { Colors } from "@/constants/theme";
 
 type Props = {
-  onStart: () => void;
+  onTakePhotos: () => void;
+  onChooseLibrary: () => void;
 };
 
 const TIPS = [
@@ -41,7 +42,7 @@ const TIPS = [
   },
 ];
 
-export default function ScanInstructions({ onStart }: Props) {
+export default function ScanInstructions({ onTakePhotos, onChooseLibrary }: Props) {
   return (
     <View style={styles.screen}>
       <View style={styles.header}>
@@ -74,9 +75,13 @@ export default function ScanInstructions({ onStart }: Props) {
       </ScrollView>
 
       <View style={styles.footer}>
-        <TouchableOpacity style={styles.startButton} onPress={onStart}>
-          <Text style={styles.startButtonText}>Start Scan</Text>
+        <TouchableOpacity style={styles.startButton} onPress={onTakePhotos}>
+          <Text style={styles.startButtonText}>Take Photos</Text>
           <Ionicons name="camera-outline" size={18} color="#fff" />
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.libraryButton} onPress={onChooseLibrary}>
+          <Text style={styles.libraryButtonText}>Choose From Library</Text>
+          <Ionicons name="images-outline" size={18} color={Colors.primary} />
         </TouchableOpacity>
       </View>
     </View>
