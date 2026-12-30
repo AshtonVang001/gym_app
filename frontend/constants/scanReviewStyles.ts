@@ -31,6 +31,12 @@ export const scanReviewStyles = StyleSheet.create({
   headerSpacer: {
     width: 36,
   },
+  saveAllBtn: {
+    width: 36,
+    height: 36,
+    justifyContent: "center",
+    alignItems: "center",
+  },
   scroll: {
     flex: 1,
   },

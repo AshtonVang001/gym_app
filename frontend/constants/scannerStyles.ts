@@ -132,6 +132,17 @@ export const scannerStyles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "600",
   },
+  saveButton: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(0,0,0,0.5)",
+    borderWidth: 1.5,
+    borderColor: "rgba(255,255,255,0.4)",
+    alignSelf: "center",
+  },
   submitButton: {
     flex: 1,
     alignItems: "center",

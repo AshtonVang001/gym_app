@@ -1,6 +1,7 @@
-import { View, Text, Image, TouchableOpacity, ScrollView, ActivityIndicator } from "react-native";
+import { View, Text, Image, TouchableOpacity, ScrollView, ActivityIndicator, Alert, Linking } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { CameraType } from "expo-camera";
+import * as MediaLibrary from "expo-media-library";
 import { scanReviewStyles as styles } from "@/constants/scanReviewStyles";
 import { Colors } from "@/constants/theme";
 
@@ -29,6 +30,31 @@ const ANGLES: { key: AngleKey; label: string }[] = [
   { key: "back",       label: "Back" },
 ];
 
+async function saveAllPhotos(captures: Record<AngleKey, Capture>) {
+  const { status, canAskAgain } = await MediaLibrary.requestPermissionsAsync();
+  if (status !== "granted") {
+    if (!canAskAgain) {
+      Alert.alert(
+        "Camera Roll Access Required",
+        "Enable photo library access in Settings to save photos.",
+        [
+          { text: "Cancel", style: "cancel" },
+          { text: "Open Settings", onPress: () => Linking.openSettings() },
+        ],
+      );
+    }
+    return;
+  }
+  try {
+    await Promise.all(
+      Object.values(captures).map((c) => MediaLibrary.saveToLibraryAsync(c.uri)),
+    );
+    Alert.alert("Saved", "All 4 photos saved to your camera roll.");
+  } catch {
+    Alert.alert("Error", "Could not save photos. Please try again.");
+  }
+}
+
 export default function ScanReview({ captures, onRetake, onSubmit, onBack, scanning, error, qualityIssues, retakeLabel = "Retake" }: Props) {
   return (
     <View style={styles.screen}>
@@ -37,7 +63,13 @@ export default function ScanReview({ captures, onRetake, onSubmit, onBack, scann
           <Ionicons name="chevron-back" size={24} color={Colors.dark} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Review Photos</Text>
-        <View style={styles.headerSpacer} />
+        <TouchableOpacity
+          style={styles.saveAllBtn}
+          onPress={() => saveAllPhotos(captures)}
+          disabled={scanning}
+        >
+          <Ionicons name="download-outline" size={22} color={Colors.dark} />
+        </TouchableOpacity>
       </View>
 
       <ScrollView

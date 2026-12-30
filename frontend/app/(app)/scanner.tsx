@@ -1,5 +1,6 @@
 import { CameraView, CameraType, useCameraPermissions } from "expo-camera";
 import * as ImagePicker from "expo-image-picker";
+import * as MediaLibrary from "expo-media-library";
 import { useState, useRef, useCallback, useEffect } from "react";
 import {
   Alert,
@@ -123,6 +124,29 @@ const ScannerPage = () => {
       intervalRef.current = null;
     }
     setCountdown(null);
+  }, []);
+
+  const savePhotoToCameraRoll = useCallback(async (uri: string) => {
+    const { status, canAskAgain } = await MediaLibrary.requestPermissionsAsync();
+    if (status !== "granted") {
+      if (!canAskAgain) {
+        Alert.alert(
+          "Camera Roll Access Required",
+          "Enable photo library access in Settings to save photos.",
+          [
+            { text: "Cancel", style: "cancel" },
+            { text: "Open Settings", onPress: () => Linking.openSettings() },
+          ],
+        );
+      }
+      return;
+    }
+    try {
+      await MediaLibrary.saveToLibraryAsync(uri);
+      Alert.alert("Saved", "Photo saved to your camera roll.");
+    } catch {
+      Alert.alert("Error", "Could not save photo. Please try again.");
+    }
   }, []);
 
   const resetScan = useCallback(() => {
@@ -355,6 +379,12 @@ const ScannerPage = () => {
             }}
           >
             <Text style={styles.retakeText}>Retake</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.saveButton}
+            onPress={() => savePhotoToCameraRoll(capture.uri)}
+          >
+            <Ionicons name="download-outline" size={20} color="#fff" />
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.submitButton}
